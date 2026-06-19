@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Olympics Unleashed — National School Map</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css"/>
+<style>
+  :root{
+    --green:#005058; --green-d:#003a40; --gold:#FFE100; --ink:#0c1416; --paper:#f4f6f6;
+    --line:#dbe3e3; --muted:#5b6b6d;
+    --gov:#1f6fd6; --cath:#7a3fc0; --ind:#2d9d54; --unk:#94a3b8; --up:#e8a400;
+  }
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:var(--ink);background:var(--paper);display:flex;flex-direction:column;height:100vh;overflow:hidden}
+  header{background:var(--green);color:#fff;padding:12px 18px;display:flex;align-items:center;gap:18px;flex:none;flex-wrap:wrap}
+  header .brand{display:flex;flex-direction:column;gap:1px}
+  .kicker{color:var(--gold);font-weight:700;letter-spacing:.13em;text-transform:uppercase;font-size:10px}
+  header h1{margin:0;font-size:18px}
+  .stats{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+  .stat{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:8px;padding:5px 12px;text-align:center;min-width:74px}
+  .stat b{display:block;font-size:17px;color:var(--gold);line-height:1.1}
+  .stat span{font-size:9px;text-transform:uppercase;letter-spacing:.06em;color:#cfe2e3}
+
+  .main{flex:1;display:flex;min-height:0}
+  .side{width:330px;flex:none;background:#fff;border-right:1px solid var(--line);display:flex;flex-direction:column;min-height:0}
+  @media(max-width:720px){.side{width:100%;position:absolute;z-index:1200;height:48%;bottom:0;border-top:1px solid var(--line);box-shadow:0 -4px 16px rgba(0,0,0,.12)}}
+  .controls{padding:12px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+  .controls input,.controls select{padding:8px 10px;border:1px solid var(--line);border-radius:8px;font-size:13px;font-family:inherit;width:100%}
+  .frow{display:flex;gap:8px}
+  .frow>*{flex:1}
+  .chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);cursor:pointer;user-select:none}
+  .listhead{padding:8px 12px;font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:8px}
+  .listhead .cnt{margin-left:auto;font-weight:700;color:var(--green)}
+  .list{flex:1;overflow:auto;min-height:0}
+  .item{padding:9px 12px;border-bottom:1px solid #eef2f2;cursor:pointer;display:flex;gap:8px;align-items:flex-start}
+  .item:hover{background:#f7fafa}
+  .item.sel{background:#fff8d6}
+  .item .dot{width:9px;height:9px;border-radius:50%;margin-top:4px;flex:none}
+  .item .body{flex:1;min-width:0}
+  .item .nm{font-weight:600;font-size:13px;line-height:1.25}
+  .item .meta{font-size:11px;color:var(--muted);margin-top:1px}
+  .item .star{cursor:pointer;color:#cdd6d6;font-size:16px;line-height:1}
+  .item .star.on{color:var(--gold)}
+  .detail{padding:12px;border-bottom:1px solid var(--line);background:#f0f6f6;display:none}
+  .detail.show{display:block}
+  .detail h3{margin:0 0 4px;font-size:15px;color:var(--green)}
+  .detail .kv{display:flex;justify-content:space-between;font-size:12px;padding:2px 0;border-bottom:1px dotted #cdd9d9}
+  .detail .kv span:first-child{color:var(--muted)}
+  .detail .close{float:right;cursor:pointer;color:var(--muted);font-size:18px;line-height:1}
+
+  .maparea{flex:1;position:relative;min-height:0}
+  #map{position:absolute;inset:0}
+  .pill{display:inline-block;font-size:10px;padding:1px 7px;border-radius:20px;font-weight:600;color:#fff}
+  .Government{background:var(--gov)} .Catholic{background:var(--cath)} .Independent{background:var(--ind)} .Unknown{background:var(--unk)}
+
+  .leaflet-popup-content{font-family:system-ui,sans-serif;margin:10px 12px}
+  .pop b{font-size:14px;color:var(--green)}
+  .pop .r{font-size:12px;color:var(--muted);margin-top:2px}
+  .pop .n{margin-top:6px;font-size:13px}
+
+  .legend{background:#fff;padding:8px 10px;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.2);font-size:12px;line-height:1.7}
+  .legend i{width:11px;height:11px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:-1px}
+  .layerbox{background:#fff;padding:8px 10px;border-radius:8px;box-shadow:0 1px 6px rgba(0,0,0,.2);font-size:12px}
+  .layerbox label{display:block;margin:3px 0;cursor:pointer}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="kicker">AOC · Olympics Unleashed</div>
+    <h1>National School Map</h1>
+  </div>
+  <div class="stats" id="stats"></div>
+</header>
+<div class="main">
+  <aside class="side">
+    <div class="controls">
+      <input id="q" placeholder="Search school or suburb…">
+      <div class="frow">
+        <select id="stsel"><option value="">All states</option></select>
+        <select id="tysel"><option value="">All sectors</option><option>Government</option><option>Catholic</option><option>Independent</option></select>
+      </div>
+      <label class="chk"><input type="checkbox" id="favonly"> Show favourites only ★</label>
+    </div>
+    <div class="detail" id="detail"></div>
+    <div class="listhead">Schools <span class="cnt" id="cnt"></span></div>
+    <div class="list" id="list"></div>
+  </aside>
+  <div class="maparea">
+    <div id="map"></div>
+  </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.markercluster@1.5.3/dist/leaflet.markercluster.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="data.js"></script>
+<script>
+const SECTOR={Government:'gov',Catholic:'cath',Independent:'ind',Unknown:'unk'};
+const COLOR={gov:'#1f6fd6',cath:'#7a3fc0',ind:'#2d9d54',unk:'#94a3b8'};
+const fmt=n=>n.toLocaleString();
+const key=d=>d.state+'|'+d.school;
+const FAV=new Set(JSON.parse(localStorage.getItem('unleashed_favs')||'[]'));
+const saveFav=()=>localStorage.setItem('unleashed_favs',JSON.stringify([...FAV]));
+
+// ---- map + basemaps ----
+const light=L.tileLayer('https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap, © CARTO',maxZoom:19});
+const dark=L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{attribution:'© OpenStreetMap, © CARTO',maxZoom:19});
+const street=L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19});
+const map=L.map('map',{layers:[light],preferCanvas:true}).setView([-27.5,134],4);
+L.control.layers({'Light':light,'Dark':dark,'Street':street},null,{position:'topright'}).addTo(map);
+
+// ---- build markers ----
+const cluster=L.markerClusterGroup({chunkedLoading:true,maxClusterRadius:48,spiderfyOnMaxZoom:true});
+const markerByKey={};
+const geoSchools=SCHOOLS.filter(d=>d.lat!=null&&d.lon!=null);
+geoSchools.forEach(d=>{
+  const sc=SECTOR[d.type]||'unk';
+  const m=L.circleMarker([d.lat,d.lon],{radius:5,fillColor:COLOR[sc],color:'#fff',weight:1,fillOpacity:.9});
+  m.schoolData=d;
+  m.bindPopup(`<div class="pop"><b>${d.school}</b><div class="r">${d.type} · ${d.state}${d.region?' · '+d.region:''}${d.suburb?' · '+d.suburb:''}</div><div class="n">${fmt(d.visits)} visit${d.visits>1?'s':''} · ${fmt(d.students)} students reached</div></div>`);
+  m.on('click',()=>showDetail(d));
+  markerByKey[key(d)]=m;
+});
+
+// heatmap layer
+const heat=L.heatLayer(geoSchools.map(d=>[d.lat,d.lon,Math.min(1,0.25+d.visits/6)]),{radius:18,blur:22,maxZoom:11});
+
+// upcoming visits layer
+const upGroup=L.layerGroup();
+(window.UPCOMING||[]).filter(u=>u.lat!=null).forEach(u=>{
+  const m=L.marker([u.lat,u.lon],{icon:L.divIcon({className:'',html:'<div style="font-size:20px;line-height:1;filter:drop-shadow(0 1px 1px rgba(0,0,0,.4))">📍</div>',iconSize:[20,20],iconAnchor:[10,18]})});
+  m.bindPopup(`<div class="pop"><b>${u.school}</b><div class="r">${u.suburb?u.suburb+' · ':''}${u.state}</div><div class="n">🗓️ Upcoming visit: <b>${u.date}</b></div></div>`);
+  upGroup.addLayer(m);
+});
+
+cluster.addTo(map);
+
+// ---- layers panel (custom control) ----
+const layerCtl=L.control({position:'topright'});
+layerCtl.onAdd=()=>{const d=L.DomUtil.create('div','layerbox');
+  d.innerHTML=`<b style="font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#5b6b6d">Layers</b>
+    <label><input type="checkbox" id="ly_clusters" checked> School clusters</label>
+    <label><input type="checkbox" id="ly_heat"> Density heatmap</label>
+    <label><input type="checkbox" id="ly_up"> Upcoming visits (${(window.UPCOMING||[]).filter(u=>u.lat!=null).length})</label>`;
+  L.DomEvent.disableClickPropagation(d);return d;};
+layerCtl.addTo(map);
+document.getElementById('ly_clusters').onchange=e=>e.target.checked?map.addLayer(cluster):map.removeLayer(cluster);
+document.getElementById('ly_heat').onchange=e=>e.target.checked?map.addLayer(heat):map.removeLayer(heat);
+document.getElementById('ly_up').onchange=e=>e.target.checked?map.addLayer(upGroup):map.removeLayer(upGroup);
+
+// ---- legend ----
+const legend=L.control({position:'bottomright'});
+legend.onAdd=()=>{const d=L.DomUtil.create('div','legend');
+  d.innerHTML=`<i style="background:${COLOR.gov}"></i>Government<br><i style="background:${COLOR.cath}"></i>Catholic<br><i style="background:${COLOR.ind}"></i>Independent<br><span style="font-size:14px">📍</span> Upcoming visit`;
+  return d;};
+legend.addTo(map);
+
+// ---- stats ----
+const states=[...new Set(SCHOOLS.map(d=>d.state))].sort();
+document.getElementById('stsel').insertAdjacentHTML('beforeend',states.map(s=>`<option>${s}</option>`).join(''));
+function setStats(rows){
+  const v=rows.reduce((a,b)=>a+b.visits,0), st=rows.reduce((a,b)=>a+b.students,0);
+  document.getElementById('stats').innerHTML=[
+    [fmt(rows.length),'Schools'],[fmt(v),'Visits'],[fmt(st),'Students'],[states.length,'States']
+  ].map(([b,s])=>`<div class="stat"><b>${b}</b><span>${s}</span></div>`).join('');
+}
+
+// ---- filtering ----
+let q='',fState='',fType='',favOnly=false;
+function filtered(){
+  return SCHOOLS.filter(d=>{
+    if(q&&!((d.school||'').toLowerCase().includes(q)||(d.suburb||'').toLowerCase().includes(q)))return false;
+    if(fState&&d.state!==fState)return false;
+    if(fType&&d.type!==fType)return false;
+    if(favOnly&&!FAV.has(key(d)))return false;
+    return true;
+  });
+}
+function refresh(){
+  const rows=filtered();
+  setStats(rows);
+  // map markers
+  cluster.clearLayers();
+  const ms=[];
+  rows.forEach(d=>{const m=markerByKey[key(d)];if(m)ms.push(m);});
+  cluster.addLayers(ms);
+  // list
+  rows.sort((a,b)=>b.visits-a.visits);
+  document.getElementById('cnt').textContent=rows.length+' of '+SCHOOLS.length;
+  const html=rows.slice(0,1200).map(d=>{
+    const sc=SECTOR[d.type]||'unk', k=key(d), on=FAV.has(k)?'on':'';
+    return `<div class="item" data-k="${encodeURIComponent(k)}">
+      <span class="dot" style="background:${COLOR[sc]}"></span>
+      <div class="body"><div class="nm">${d.school}</div>
+        <div class="meta">${d.state}${d.suburb?' · '+d.suburb:''} · ${fmt(d.visits)} visit${d.visits>1?'s':''} · ${fmt(d.students)} students</div></div>
+      <span class="star ${on}" data-fav="${encodeURIComponent(k)}">★</span></div>`;
+  }).join('');
+  document.getElementById('list').innerHTML=html+(rows.length>1200?`<div class="item" style="color:#94a3b8">…and ${rows.length-1200} more — refine search</div>`:'');
+}
+const byK=k=>SCHOOLS.find(d=>key(d)===k);
+function showDetail(d){
+  const el=document.getElementById('detail');
+  el.className='detail show';
+  el.innerHTML=`<span class="close" onclick="document.getElementById('detail').className='detail'">×</span>
+    <h3>${d.school}</h3>
+    <div style="margin-bottom:6px"><span class="pill ${d.type}">${d.type}</span></div>
+    <div class="kv"><span>State</span><span>${d.state}</span></div>
+    <div class="kv"><span>Suburb</span><span>${d.suburb||'—'}</span></div>
+    <div class="kv"><span>Region</span><span>${d.region||'—'}</span></div>
+    <div class="kv"><span>Visits</span><span>${fmt(d.visits)}</span></div>
+    <div class="kv"><span>Students reached</span><span>${fmt(d.students)}</span></div>
+    <div class="kv"><span>Mapped</span><span>${d.lat!=null?'Yes (suburb)':'No location'}</span></div>`;
+  // highlight list
+  document.querySelectorAll('.item.sel').forEach(i=>i.classList.remove('sel'));
+  const it=document.querySelector(`.item[data-k="${encodeURIComponent(key(d))}"]`);
+  if(it){it.classList.add('sel');it.scrollIntoView({block:'nearest'});}
+}
+function flyTo(d){
+  if(d.lat==null){showDetail(d);return;}
+  map.flyTo([d.lat,d.lon],13,{duration:.6});
+  const m=markerByKey[key(d)];
+  if(m)setTimeout(()=>m.openPopup(),650);
+  showDetail(d);
+}
+
+// events
+document.getElementById('q').oninput=e=>{q=e.target.value.toLowerCase();refresh();};
+document.getElementById('stsel').onchange=e=>{fState=e.target.value;refresh();};
+document.getElementById('tysel').onchange=e=>{fType=e.target.value;refresh();};
+document.getElementById('favonly').onchange=e=>{favOnly=e.target.checked;refresh();};
+document.getElementById('list').addEventListener('click',e=>{
+  const star=e.target.closest('.star');
+  if(star){const k=decodeURIComponent(star.dataset.fav);FAV.has(k)?FAV.delete(k):FAV.add(k);saveFav();star.classList.toggle('on');e.stopPropagation();if(favOnly)refresh();return;}
+  const it=e.target.closest('.item[data-k]'); if(!it)return;
+  flyTo(byK(decodeURIComponent(it.dataset.k)));
+});
+
+refresh();
+</script>
+</body>
+</html>
